@@ -365,6 +365,46 @@ describe("AnalyticsEngineAPI", () => {
         });
     });
 
+    describe("getAllCountsByAllColumnsForAllSites", () => {
+        const runQuery = () =>
+            api.getAllCountsByAllColumnsForAllSites(
+                ["country"],
+                new Date("2024-01-01T00:00:00Z"),
+                new Date("2024-01-02T00:00:00Z"),
+                "UTC",
+            );
+
+        test("rejects an unsuccessful HTTP response without parsing its body", async () => {
+            const json = vi.fn();
+            fetch.mockResolvedValueOnce({
+                ok: false,
+                status: 503,
+                statusText: "Service Unavailable",
+                json,
+            });
+
+            await expect(runQuery()).rejects.toThrow(/503.*Service Unavailable/);
+            expect(json).not.toHaveBeenCalled();
+        });
+
+        test("propagates a network failure", async () => {
+            const error = new TypeError("fetch failed");
+            fetch.mockRejectedValueOnce(error);
+
+            await expect(runQuery()).rejects.toBe(error);
+        });
+
+        test("propagates a JSON parsing failure on a successful HTTP response", async () => {
+            const error = new SyntaxError("Invalid JSON");
+            fetch.mockResolvedValueOnce({
+                ok: true,
+                json: vi.fn().mockRejectedValueOnce(error),
+            });
+
+            await expect(runQuery()).rejects.toBe(error);
+        });
+    });
+
     describe("getAllCountsByColumn", () => {
         test("it should return an array of [column, count] tuples", async () => {
             // return 2 mocked responses
